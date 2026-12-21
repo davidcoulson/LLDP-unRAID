@@ -10,7 +10,9 @@
  * bounded strings and escaped on output / sanitised for notifications.
  */
 const ULLDPD_HIST_EVENTS   = 20;     /* events kept */
-const ULLDPD_HIST_MAXFILE  = 65536;  /* bytes; larger files are ignored / never written */
+const ULLDPD_HIST_MAXFILE  = 262144; /* bytes; larger files are ignored / never written. Holds the largest state the limits
+                                        allow (64 neighbours + 64 previous ones with 4 texts of 64 four-byte characters each,
+                                        20 events: about 185 KiB) */
 const ULLDPD_GRACE         = 60;     /* seconds a neighbour must be gone before it counts as removed */
 const ULLDPD_RL_WINDOW     = 600;    /* notification rate limit: max ULLDPD_RL_MAX per window ... */
 const ULLDPD_RL_MAX        = 5;
@@ -135,7 +137,8 @@ function ulldpd_state_load() {
 
 /* Atomic write (unique temp file in the same directory + rename). */
 function ulldpd_write_json_atomic($file, $data, $mode = 0644) {
-    $txt = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    /* JSON_UNESCAPED_UNICODE: a non-ASCII character stays 2 to 4 bytes instead of becoming 6 or 12 (\uXXXX) */
+    $txt = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     if (!is_string($txt) || strlen($txt) > ULLDPD_HIST_MAXFILE) return false;
     $dir = dirname($file);
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;

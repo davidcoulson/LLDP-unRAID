@@ -37,6 +37,20 @@ $cfg = ulldpd_load_cfg();
 $hold = max(ULLDPD_STARTUP, min(7200, (int)$cfg['TX_INTERVAL'] * (int)$cfg['TX_HOLD']));
 $events = ulldpd_poll_step($state, ulldpd_current_map($rows), $now, $grace, $hold);
 
+/* The new state is stored before anything is announced. A state that cannot be stored is compared again on the
+ * next poll: every change in it would be found again every few seconds, announced each time with the rate limit
+ * forgotten, and written to the flash each time. */
+if (!ulldpd_state_save_ram($state)) {
+    $mark = '/run/ulldpd-state.failed';                 /* one log line an hour at most, every poll if even the mark fails */
+    if ((int)@filemtime($mark) < $now - 3600) {
+        $marked = @touch($mark);
+        openlog('ulldpd', LOG_PID, LOG_DAEMON);
+        syslog(LOG_WARNING, 'cannot store the neighbor state in ' . ULLDPD_STATE_FILE . ': neighbor changes are not recorded or notified'
+            . ($marked ? '' : ' (and ' . $mark . ' cannot be written: this is logged on every poll)'));
+    }
+    exit(1);
+}
+
 if ($cfg['NOTIFY'] === 'enable') {
     $send = function ($level, $subject, $desc, $uniq = '') { return ulldpd_notify_send($level, $subject, $desc, $uniq); };
     foreach ($events as $i => $ev) {
