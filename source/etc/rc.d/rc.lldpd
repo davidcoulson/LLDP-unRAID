@@ -324,6 +324,16 @@ watch_pid() {
     echo "$pid"
 }
 
+# process group of a PID (5th field of /proc/PID/stat; the command name before it may contain spaces)
+proc_pgrp() {
+    local stat
+    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+    stat="${stat##*) }"
+    # shellcheck disable=SC2086  # split into fields on purpose
+    set -- $stat
+    [[ ${3:-} =~ ^[0-9]+$ ]] && echo "$3"
+}
+
 watch_start() {
     watch_pid >/dev/null && return 0
     [ -x "$WATCH" ] && [ -x /usr/bin/php ] || return 0
@@ -347,6 +357,21 @@ watch_stop() {
             kill -0 "$pid" 2>/dev/null || break
             sleep 0.2
         done
+        # still there (a poll that waits on slow notifications): end the watcher and its
+        # poll, so that nothing of it is left to run next to a new watcher. The watcher
+        # leads its own process group (setsid in watch_start).
+        if kill -0 "$pid" 2>/dev/null && [ "$(watch_pid)" == "$pid" ]; then
+            echo "WARNING: the neighbor watcher did not stop in time; ending it." >&2
+            if [ "$(proc_pgrp "$pid")" == "$pid" ]; then
+                kill -KILL -- "-$pid" 2>/dev/null
+            else
+                kill -KILL "$pid" 2>/dev/null
+            fi
+            for _ in $(seq 1 25); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.2
+            done
+        fi
     fi
     rm -f "$WATCH_PID"
     [ -f "$POLL" ] && [ -x /usr/bin/php ] && timeout 30 /usr/bin/php -q "$POLL" --reset >/dev/null 2>&1
