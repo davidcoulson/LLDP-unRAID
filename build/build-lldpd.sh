@@ -25,26 +25,43 @@ ARCH="x86_64"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTDIR="$(realpath -m "${1:-$HERE/../packages}")"
 
+outside_repo() {
+    case "$1" in "$HERE"/*|"$HERE/..""/"*) echo "WORKDIR must be outside the repo" >&2; exit 1;; esac
+}
+
+# fetch_source DIR: the source archive in DIR, checked against LLDPD_SHA256. A download goes to a temporary
+# name and gets the final name only after the check, so a broken download is never taken for a cached archive.
+fetch_source() {
+    local dir="$1" f="lldpd-${LLDPD_VERSION}.tar.gz" tmp
+    mkdir -p "$dir"
+    if [ ! -f "$dir/$f" ]; then
+        tmp="$(mktemp "$dir/.$f.XXXXXX")"
+        { { command -v curl >/dev/null && curl -fsSLo "$tmp" "$LLDPD_URL"; } || wget -q -O "$tmp" "$LLDPD_URL"; } \
+            || { rm -f "$tmp"; echo "download of $LLDPD_URL failed" >&2; return 1; }
+        echo "${LLDPD_SHA256}  $tmp" | sha256sum -c --status - \
+            || { rm -f "$tmp"; echo "checksum mismatch for $LLDPD_URL" >&2; return 1; }
+        mv "$tmp" "$dir/$f"
+    fi
+    (cd "$dir" && echo "${LLDPD_SHA256}  $f" | sha256sum -c -)
+}
+
 if [ "${DOCKER:-0}" = "1" ] && [ ! -f /.dockerenv ]; then
     mkdir -p "$OUTDIR"
-    # the source is fetched and checked here: the CA bundle of the container image is too old for GitHub
-    SRCDIR="${WORKDIR:-$(mktemp -d)}"
-    [ -f "$SRCDIR/lldpd-${LLDPD_VERSION}.tar.gz" ] || curl -fsSLo "$SRCDIR/lldpd-${LLDPD_VERSION}.tar.gz" "$LLDPD_URL"
-    (cd "$SRCDIR" && echo "${LLDPD_SHA256}  lldpd-${LLDPD_VERSION}.tar.gz" | sha256sum -c -)
+    # the source is fetched and checked here: the CA bundle of the container image is too old for GitHub.
+    # An absolute path: docker -v takes a plain name for a named volume, not for a directory.
+    SRCDIR="$(realpath -m "${WORKDIR:-$(mktemp -d)}")"
+    outside_repo "$SRCDIR"
+    fetch_source "$SRCDIR"
     exec docker run --rm -e WORKDIR=/work -v "$SRCDIR:/work" -v "$HERE:/build:ro" -v "$OUTDIR:/out" -e BUILD="$BUILD" \
         vbatts/slackware:15.0 bash -c \
         'slackpkg -batch=on -default_answer=y update >/dev/null 2>&1; slackpkg -batch=on -default_answer=y install gcc gcc-g++ make binutils glibc kernel-headers libmpc autoconf automake libtool m4 pkg-config flex bison guile gc libunistring libffi gmp elfutils nghttp2 brotli cyrus-sasl xz tar >/dev/null 2>&1; /build/build-lldpd.sh /out'
 fi
 
 WORKDIR="${WORKDIR:-$(mktemp -d)}"
-case "$WORKDIR" in "$HERE"/*|"$HERE/..""/"*) echo "WORKDIR must be outside the repo" >&2; exit 1;; esac
+outside_repo "$WORKDIR"
 mkdir -p "$WORKDIR" "$OUTDIR"
+fetch_source "$WORKDIR"
 cd "$WORKDIR"
-
-if [ ! -f "lldpd-${LLDPD_VERSION}.tar.gz" ]; then
-    { command -v curl >/dev/null && curl -fsSLo "lldpd-${LLDPD_VERSION}.tar.gz" "$LLDPD_URL"; } || wget -q -O "lldpd-${LLDPD_VERSION}.tar.gz" "$LLDPD_URL"
-fi
-echo "${LLDPD_SHA256}  lldpd-${LLDPD_VERSION}.tar.gz" | sha256sum -c -
 
 rm -rf "src" "pkg"
 mkdir src pkg
