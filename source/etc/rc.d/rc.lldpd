@@ -135,15 +135,29 @@ valid_ifname() {
     [[ $1 =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$ ]]
 }
 
+# Is the comma list $1 made of exclusions only ("!eth2", "!eth2,!!eth3")? Such a list
+# means "every other interface" in this plugin. A list with a plain pattern, or with
+# "!!" entries but no "!" exclusion ("!!eth0"), selects only what it names, as in lldpd.
+pattern_exclusions_only() {
+    local p pats=() force=0 excl=0
+    IFS=, read -ra pats <<< "$1"
+    for p in "${pats[@]}"; do
+        [ -n "$p" ] || continue
+        if [[ $p != '!'* ]]; then return 1
+        elif [[ $p == '!!'* ]]; then force=1
+        else excl=1
+        fi
+    done
+    [ $force -eq 0 ] || [ $excl -eq 1 ]
+}
+
 # Same matching rules as lldpd's interface pattern: "a,b,!c", "!!x" = always allow.
 iface_selected() {
     local name="$1" patterns="$2" p
-    local denied=0 found=1 pats=()
+    local denied=0 found=0 pats=()
     IFS=, read -ra pats <<< "$patterns"
     # exclusion-only lists ("!eth2") match everything else
-    for p in "${pats[@]}"; do
-        if [ -n "$p" ] && [[ $p != '!'* ]]; then found=0; break; fi
-    done
+    pattern_exclusions_only "$patterns" && found=1
     # the patterns are globs on purpose (same as lldpd's fnmatch)
     # shellcheck disable=SC2053
     for p in "${pats[@]}"; do
@@ -154,6 +168,18 @@ iface_selected() {
         fi
     done
     [ $found -eq 1 ]
+}
+
+# The interface pattern as lldpd needs it. lldpd uses only the interfaces that a
+# positive pattern allows (pattern_match() with "not found" = denied), so a list
+# of exclusions alone ("!eth2") would select nothing there, while this plugin
+# shows it as "everything else": such a list gets "*" in front.
+lldpd_iface_arg() {
+    if pattern_exclusions_only "$1"; then
+        printf '*,%s\n' "$1"
+    else
+        printf '%s\n' "$1"
+    fi
 }
 
 # The configuration lives on /boot and is user/web-writable: it is parsed as
@@ -373,7 +399,7 @@ lldpd_start() {
     [ "$SONMP" == "enable" ] && args+=(-s)
     [ "$EDP" == "enable" ] && args+=(-e)
     [ "$RXONLY" == "enable" ] && args+=(-r)
-    args+=(-I "$IFACES")
+    args+=(-I "$(lldpd_iface_arg "$IFACES")")
     [ -n "$CHASSIS_IFACE" ] && args+=(-C "$CHASSIS_IFACE")
     [ -n "$SYSDESCR" ] && args+=(-S "$SYSDESCR")
     write_lldpd_conf || { echo "ERROR: could not write $GENERATED_CONF." >&2; return 1; }

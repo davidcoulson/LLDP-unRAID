@@ -10,8 +10,16 @@
 function ulldpd_iface_selected($name, $patterns) {
     $denied = false;
     $list = explode(',', (string)$patterns);
-    $found = true; /* exclusion-only lists ("!eth2") match everything else */
-    foreach ($list as $p) if ($p !== '' && $p[0] !== '!') { $found = false; break; }
+    /* exclusion-only lists ("!eth2", "!eth2,!!eth3") match everything else; a list with a plain pattern, or
+     * with "!!" entries but no "!" exclusion ("!!eth0"), matches only what it names (same as rc.lldpd) */
+    $plain = $force = $excl = false;
+    foreach ($list as $p) {
+        if ($p === '') continue;
+        if ($p[0] !== '!') $plain = true;
+        elseif (strlen($p) >= 2 && $p[1] === '!') $force = true;
+        else $excl = true;
+    }
+    $found = !$plain && (!$force || $excl);
     foreach ($list as $p) {
         if ($p === '') continue;
         if (strlen($p) >= 2 && $p[0] === '!' && $p[1] === '!' && fnmatch(substr($p, 2), $name)) return true;
