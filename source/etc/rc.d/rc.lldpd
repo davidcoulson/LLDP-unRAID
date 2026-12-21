@@ -273,10 +273,11 @@ write_port_conf() {
         fi
         if [ -n "${PORT_DESCRIPTION[$n]:-}" ]; then
             descr="${PORT_DESCRIPTION[$n]}"
-        elif [ -n "$PORTDESCR" ] && [[ $PORTDESCR == *%i* ]]; then
+        elif [ -n "$PORTDESCR" ] && { [[ $PORTDESCR == *%i* ]] || [ -n "$id" ]; }; then
+            # a template is written per port; a plain text is repeated for a port with a local port ID
             descr="$PORTDESCR"
         fi
-        # the port ID subtype "local" resets the description, so the description comes second
+        # the port ID subtype "local" resets the description (also the global one), so the description comes second
         [ -n "$id" ] && echo "configure ports $n lldp portidsubtype local \"${id//%i/$n}\""
         [ -n "$descr" ] && echo "configure ports $n lldp portdescription \"${descr//%i/$n}\""
         txt="${PORT_STATUS[$n]:-rx-and-tx}"
