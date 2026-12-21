@@ -6,6 +6,8 @@
  * printed goes through ulldpd_h().
  */
 
+const ULLDPD_FRAME_OVERHEAD = 18;   /* Ethernet header (14) + frame check sequence (4), untagged */
+
 /* Same matching rules as lldpd's interface pattern ("eth*,!eth2", "!!" = always allow). */
 function ulldpd_iface_selected($name, $patterns) {
     $denied = false;
@@ -160,8 +162,14 @@ function ulldpd_neighbor_warnings(array $row, array $links) {
     $l = $links[$row['iface']] ?? null;
     if (!$l) return $w;
     $d = $row['detail'];
-    if (preg_match('/\A\d{1,6}\z/', $d['mfs']) && $l['mtu'] > 0 && (int)$d['mfs'] < $l['mtu']) {
-        $w[] = 'Remote max frame size (' . $d['mfs'] . ') is smaller than the local MTU (' . $l['mtu'] . '): large frames may be dropped.';
+    /* The max frame size counts the whole Ethernet frame (1518 for a 1500 byte MTU: 14 bytes of header and 4 of
+     * checksum more than the MTU). Some senders put their MTU there, so only a value below the MTU is certain. */
+    if (preg_match('/\A\d{1,6}\z/', $d['mfs']) && $l['mtu'] > 0) {
+        if ((int)$d['mfs'] < $l['mtu']) {
+            $w[] = 'Remote max frame size (' . $d['mfs'] . ') is smaller than the local MTU (' . $l['mtu'] . '): large frames may be dropped.';
+        } elseif ((int)$d['mfs'] < $l['mtu'] + ULLDPD_FRAME_OVERHEAD) {
+            $w[] = 'Remote max frame size (' . $d['mfs'] . ') is smaller than a full frame of the local MTU (' . $l['mtu'] . ' + ' . ULLDPD_FRAME_OVERHEAD . ' bytes of Ethernet header and checksum): full-size frames may be dropped.';
+        }
     }
     if ($d['autoneg'] !== null && $l['speed'] > 0) {
         $rs = ulldpd_mau_speed($d['autoneg']['current']);
