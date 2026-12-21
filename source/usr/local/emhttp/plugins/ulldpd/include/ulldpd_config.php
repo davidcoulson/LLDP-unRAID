@@ -124,7 +124,8 @@ function ulldpd_load_cfg($file = ULLDPD_CFG_FILE) {
     if (!is_array($lines)) return $cfg;
     foreach ($lines as $line) {
         $line = rtrim($line, "\r");
-        if (!preg_match('/\A\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*\z/', $line, $m)) continue;
+        /* "-" is allowed here for the per-port keys (interface names such as shim-br0), same as rc.lldpd */
+        if (!preg_match('/\A\s*([A-Za-z0-9_-]+)\s*=\s*(.*?)\s*\z/', $line, $m)) continue;
         $pk = ulldpd_parse_port_key($m[1]);
         if ($pk === null && !array_key_exists($m[1], ULLDPD_DEFAULTS)) continue;
         $val = $m[2];
