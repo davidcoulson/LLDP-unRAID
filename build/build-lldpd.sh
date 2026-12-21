@@ -25,8 +25,9 @@ ARCH="x86_64"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTDIR="$(realpath -m "${1:-$HERE/../packages}")"
 
-outside_repo() {
-    case "$1" in "$HERE"/*|"$HERE/..""/"*) echo "WORKDIR must be outside the repo" >&2; exit 1;; esac
+outside_repo() {   # compared as resolved paths: "build/../x" or a relative name are inside the repo too
+    local root; root="$(realpath -m "$HERE/..")"
+    case "$(realpath -m "$1")/" in "$root"/*) echo "WORKDIR must be outside the repo" >&2; exit 1;; esac
 }
 
 # fetch_source DIR: the source archive in DIR, checked against LLDPD_SHA256. A download goes to a temporary
