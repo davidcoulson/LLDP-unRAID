@@ -517,8 +517,16 @@ function ulldpd_snapshot($withChassis = true) {
 }
 
 /* CSRF: the POST token must match the one in var.ini (the Unraid prepend file
- * checks this too; this is the explicit defence in depth for our endpoints). */
+ * checks this too; this is the explicit defence in depth for our endpoints).
+ * Unraid's auto-prepended local_prepend.php compares csrf_token (POST field or
+ * X-CSRF-Token header) with var.ini, ends the request on a missing or wrong one,
+ * and on success REMOVES the token from $_POST / $_SERVER. So when the prepend
+ * ran (it defines csrf_terminate()) and the token is gone, the prepend has
+ * already accepted it; checking again would always fail. Without the prepend,
+ * or when a token is still present, the token is compared here. */
 function ulldpd_csrf_ok() {
+    if (function_exists('csrf_terminate') && !isset($_POST['csrf_token']) && !isset($_SERVER['HTTP_X_CSRF_TOKEN'])
+        && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') return true;
     $var = @parse_ini_file(ULLDPD_VARINI);
     if (!is_array($var) || !isset($var['csrf_token']) || $var['csrf_token'] === '') return false;
     $tok = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
