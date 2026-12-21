@@ -41,6 +41,7 @@ fetch_source() {
             || { rm -f "$tmp"; echo "download of $LLDPD_URL failed" >&2; return 1; }
         echo "${LLDPD_SHA256}  $tmp" | sha256sum -c --status - \
             || { rm -f "$tmp"; echo "checksum mismatch for $LLDPD_URL" >&2; return 1; }
+        chmod 0644 "$tmp"   # mktemp makes it 0600; the container may not run as the same user
         mv "$tmp" "$dir/$f"
     fi
     (cd "$dir" && echo "${LLDPD_SHA256}  $f" | sha256sum -c -)
