@@ -154,9 +154,11 @@ function ulldpd_state_save_boot(array $s) {
     return ulldpd_write_json_atomic(ULLDPD_HISTORY_FILE, ['v' => 1, 'neighbors' => $s['neighbors'], 'previous' => $s['previous'], 'events' => $s['events']], 0644);
 }
 
-/* Lock shared by the watcher and the Clear endpoint. Returns a handle or false. */
+/* Lock shared by the watcher and the Clear endpoint. Returns a handle or false.
+ * "e" (close-on-exec): a program the poll starts (notify and its agents) must not inherit the lock, or it
+ * keeps it held for as long as it runs, also after the poll itself has ended. */
 function ulldpd_lock() {
-    $fh = @fopen('/run/ulldpd-state.lock', 'c');
+    $fh = @fopen('/run/ulldpd-state.lock', 'ce');
     if (!$fh) return false;
     if (!flock($fh, LOCK_EX)) { fclose($fh); return false; }
     return $fh;

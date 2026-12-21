@@ -9,7 +9,13 @@ PIDFILE="/run/ulldpd-watch.pid"
 INTERVAL=5
 
 echo $$ > "$PIDFILE"
-trap 'kill "$!" 2>/dev/null; rm -f "$PIDFILE"; exit 0' TERM INT
+# remove the pid file only while it is this watcher's: after a restart it belongs to the new one
+cleanup() {
+    kill "$!" 2>/dev/null
+    [ "$(head -n1 "$PIDFILE" 2>/dev/null)" == "$$" ] && rm -f "$PIDFILE"
+    exit 0
+}
+trap cleanup TERM INT
 while :; do
     /usr/bin/php -q "$POLL" >/dev/null 2>&1
     sleep "$INTERVAL" &
