@@ -146,12 +146,14 @@ function ulldpd_speed_text($mbps) {
     return $mbps >= 1000 ? rtrim(rtrim(number_format($mbps / 1000, 1, '.', ''), '0'), '.') . ' Gb/s' : $mbps . ' Mb/s';
 }
 
-/* Speed in Mb/s from an 802.3 MAU type text like "100GbaseCR10 - ..." / "1000BaseT" / "10GbaseT"; 0 if unknown. */
+/* Speed in Mb/s from an 802.3 MAU type text as lldpd prints it: "100GbaseCR10 - ...", "1000BaseT", "10GbaseT",
+ * "10GigBaseSR", "2p5GigT", "5GigT", "2p5GbaseX" (p = decimal point; G or Gig = Gb/s); 0 if unknown.
+ * "10G1GbasePRXD1" (two speeds) and "10PassTS"/"10Broad36" stay unknown on purpose. */
 function ulldpd_mau_speed($mau) {
-    if (!preg_match('/\A\s*(\d+)(p\d+)?\s*(G?)base/i', (string)$mau, $m)) return 0;
-    $n = (int)$m[1];
-    if ($m[2] !== '') $n = (float)($m[1] . '.' . substr($m[2], 1));
-    return (int)round(strtoupper($m[3]) === 'G' ? $n * 1000 : $n);
+    if (!preg_match('/\A\s*(\d+)(?:p(\d+))?(G(?:ig)?)?(?:base|T(?![A-Za-z0-9]))/i', (string)$mau, $m)) return 0;
+    /* groups that did not take part are '' in the middle and missing at the end */
+    $n = (float)($m[1] . '.' . (($m[2] ?? '') !== '' ? $m[2] : '0'));
+    return (int)round(($m[3] ?? '') !== '' ? $n * 1000 : $n);
 }
 
 /* Mismatches between what the neighbour advertises and the local link (plain-text list). */
