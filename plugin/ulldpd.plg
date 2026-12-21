@@ -12,9 +12,9 @@
 <!ENTITY plgNAME   "ulldpd-2026.10.22-x86_64-1">
 <!ENTITY plgMD5    "af10f29d2cd147ac2e1e7611675be625">
 <!ENTITY plgSHA256 "f4e41390e20d91a13056cff3b39eb5f6da39c24f25ad611e90b97215199c18ba">
-<!ENTITY lldpdNAME "lldpd-1.0.22-x86_64-1">
-<!ENTITY lldpdMD5  "09d7c96070494afdeb31e5d0629200c4">
-<!ENTITY lldpdSHA256 "d31e863c54b527f09ca10595b1edb24d4af907ce29a7eb1b03c490a2fc01896c">
+<!ENTITY lldpdNAME "lldpd-1.0.23-x86_64-1">
+<!ENTITY lldpdMD5  "0f63744aef93f0bd419c50576e48b558">
+<!ENTITY lldpdSHA256 "829bb30aff71865aad16f28f713cbafb3f38f7cff63362d0109632e01a9e1948">
 <!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
 ]>
 

@@ -79,7 +79,7 @@ ID and port ID, so ports with several neighbours work.
   never through a shell.
 - The "Recent neighbor changes" table shows the last events and has a Clear button.
 
-## What lldpd 1.0.22 can't do
+## What lldpd 1.0.23 can't do
 
 - No per-port management address and no management VLAN setting. The management address pattern is
   global.

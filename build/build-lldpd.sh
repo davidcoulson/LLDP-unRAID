@@ -17,8 +17,8 @@
 #
 set -euo pipefail
 
-LLDPD_VERSION="1.0.22"
-LLDPD_SHA256="552baa55118bccbcd1e61c51db438930a36ce04e0abd84c4c0b7b20633ca2b5a"
+LLDPD_VERSION="1.0.23"
+LLDPD_SHA256="e30284aa015d518345b67e7d1eae3aa22de7bad10550e760010a104fd77675aa"
 LLDPD_URL="https://github.com/lldpd/lldpd/releases/download/${LLDPD_VERSION}/lldpd-${LLDPD_VERSION}.tar.gz"
 BUILD="${BUILD:-1}"
 ARCH="x86_64"
@@ -27,9 +27,13 @@ OUTDIR="$(realpath -m "${1:-$HERE/../packages}")"
 
 if [ "${DOCKER:-0}" = "1" ] && [ ! -f /.dockerenv ]; then
     mkdir -p "$OUTDIR"
-    exec docker run --rm -v "$HERE:/build:ro" -v "$OUTDIR:/out" -e BUILD="$BUILD" \
+    # the source is fetched and checked here: the CA bundle of the container image is too old for GitHub
+    SRCDIR="${WORKDIR:-$(mktemp -d)}"
+    [ -f "$SRCDIR/lldpd-${LLDPD_VERSION}.tar.gz" ] || curl -fsSLo "$SRCDIR/lldpd-${LLDPD_VERSION}.tar.gz" "$LLDPD_URL"
+    (cd "$SRCDIR" && echo "${LLDPD_SHA256}  lldpd-${LLDPD_VERSION}.tar.gz" | sha256sum -c -)
+    exec docker run --rm -e WORKDIR=/work -v "$SRCDIR:/work" -v "$HERE:/build:ro" -v "$OUTDIR:/out" -e BUILD="$BUILD" \
         vbatts/slackware:15.0 bash -c \
-        'slackpkg -batch=on -default_answer=y update >/dev/null 2>&1; slackpkg -batch=on -default_answer=y install gcc gcc-g++ make binutils glibc kernel-headers libmpc autoconf automake libtool m4 pkg-config flex bison guile gc libunistring libffi gmp elfutils xz tar >/dev/null 2>&1; /build/build-lldpd.sh /out'
+        'slackpkg -batch=on -default_answer=y update >/dev/null 2>&1; slackpkg -batch=on -default_answer=y install gcc gcc-g++ make binutils glibc kernel-headers libmpc autoconf automake libtool m4 pkg-config flex bison guile gc libunistring libffi gmp elfutils nghttp2 brotli cyrus-sasl xz tar >/dev/null 2>&1; /build/build-lldpd.sh /out'
 fi
 
 WORKDIR="${WORKDIR:-$(mktemp -d)}"

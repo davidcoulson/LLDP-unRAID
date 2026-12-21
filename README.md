@@ -38,7 +38,7 @@ Then open **Settings > Network Services > LLDP**, set *Start LLDP Service* to Ye
 - **Older gear.** CDP, FDP, SONMP and EDP are still there for Cisco, Foundry, Nortel and Extreme
   switches that don't speak LLDP.
 
-Under the hood it's lldpd 1.0.22 running with privilege separation rather than as root, and the
+Under the hood it's lldpd 1.0.23 running with privilege separation rather than as root, and the
 settings page treats everything a neighbour sends as untrusted.
 
 ## More detail
